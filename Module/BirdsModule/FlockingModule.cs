@@ -26,25 +26,31 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 using System;
-using System.Timers;
-using System.Net;
 using System.IO;
-using System.Text;
 using System.Collections.Generic;
+using System.Reflection;
 using OpenMetaverse;
 using Nini.Config;
-using System.Threading;
 using log4net;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.ScriptEngine.Shared;
 using OpenSim.Framework;
-using OpenSim.Framework.Console;
 using Mono.Addins;
-using LSL_List = OpenSim.Region.ScriptEngine.Shared.LSL_Types.list;
 
-[assembly: Addin("OpenSimBirds", "0.2")]
+[assembly: Addin("OpenSimBirds", OpenSimBirds.Module.ModuleVersion.Number)]
 [assembly: AddinDependency("OpenSim.Region.Framework", OpenSim.VersionInfo.VersionNumber)]
+[assembly: AssemblyVersion(OpenSimBirds.Module.ModuleVersion.Number)]
+[assembly: AssemblyFileVersion(OpenSimBirds.Module.ModuleVersion.Number)]
+[assembly: AssemblyInformationalVersion(OpenSimBirds.Module.ModuleVersion.Number)]
+
+namespace OpenSimBirds.Module
+{
+    /// <summary>The module's version: the add-in version OpenSim logs at start-up and the DLL's assembly version.</summary>
+    internal static class ModuleVersion
+    {
+        public const string Number = "0.3.0";
+    }
+}
 
 namespace OpenSimBirds.Module.BirdsModule
 {
@@ -55,7 +61,7 @@ namespace OpenSimBirds.Module.BirdsModule
 
         public FlowMap flowMap;
 
-        private static readonly ILog m_log = LogManager.GetLogger (System.Reflection.MethodBase.GetCurrentMethod ().DeclaringType);
+        private static readonly ILog m_log = LogManager.GetLogger (MethodBase.GetCurrentMethod ().DeclaringType);
         private static readonly char[] s_controllerListSeparators = [','];
 
         public string m_name = "OpenSimBirds";
@@ -223,7 +229,7 @@ namespace OpenSimBirds.Module.BirdsModule
             {
                 // Mark Module Ready for duty
 			    m_ready = true;
-			}            
+			}
 		}
 
         public void PrimsLoaded(Scene scene)
@@ -416,7 +422,7 @@ namespace OpenSimBirds.Module.BirdsModule
 		{
 			if (args.Length > 0 && args [^1].Equals ("<ui>")) {
                 m_log.InfoFormat("[{0}]: Inworld command detected in region {1}", m_name, m_scene.RegionInfo.RegionName);
-                return true;	
+                return true;
 			}
             return false;
 		}
