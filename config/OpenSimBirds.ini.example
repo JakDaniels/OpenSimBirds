@@ -35,6 +35,10 @@
 	;; how high are we allowed to flock
 	BirdsMaxHeight = 75
 
+	;; log details such as obstacle avoidance and each bird prim added or removed
+	;; (can also be switched with birds-debug on|off or /118 debug on|off)
+	BirdsDebug = False
+
 	;; By default the module will create a flock of plain wooden spheres,
 	;; however this can be overridden to the name of an existing prim that
 	;; needs to already exist in the scene - i.e. be rezzed in the region.

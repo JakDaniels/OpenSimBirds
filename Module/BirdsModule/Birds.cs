@@ -238,7 +238,7 @@ namespace OpenSimBirds.Module.BirdsModule
 			Vector3 inFront = m_loc + Vector3.Multiply(normVel, m_model.Tolerance);
 			if( m_flowMap.WouldHitObstacle( m_loc, inFront ) ) {
 				int hits = System.Threading.Interlocked.Increment(ref s_avoidHits);
-				if (hits <= 5 || hits % 200 == 0)
+				if (m_model.Debug && (hits <= 5 || hits % 200 == 0))
 					m_log.InfoFormat("[OpenSimBirds]: AvoidObstacles triggered (count={0}) bird={1} loc={2} inFront={3}", hits, m_id, m_loc, inFront);
 				AdjustVelocityToAvoidObstacles ();
 			}

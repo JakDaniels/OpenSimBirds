@@ -64,6 +64,9 @@ namespace OpenSimBirds.Module.BirdsModule
 			m_owner = owner;
 		}
 		
+		// log each bird prim added or removed (BirdsDebug / birds-debug)
+		public bool Debug { get; set; }
+
 		public String BirdPrim {
             get { return m_birdPrim; }
 			set{ m_birdPrim = value;}
@@ -74,7 +77,7 @@ namespace OpenSimBirds.Module.BirdsModule
             //trash everything we have
             foreach (string name in m_sogMap.Keys)
             {
-                m_log.InfoFormat("[{0}]: Removing prim {1} from region {2}", m_name, name, m_scene.RegionInfo.RegionName);
+                if (Debug) m_log.InfoFormat("[{0}]: Removing prim {1} from region {2}", m_name, name, m_scene.RegionInfo.RegionName);
                 SceneObjectGroup sog = m_sogMap[name];
                 m_scene.DeleteSceneObject(sog, false);
             }
@@ -98,7 +101,7 @@ namespace OpenSimBirds.Module.BirdsModule
             SceneObjectPart rootPart;
 
 			if (existing == null) {
-                m_log.InfoFormat("[{0}]: Adding prim {1} in region {2}", m_name, bird.Id, m_scene.RegionInfo.RegionName);
+                if (Debug) m_log.InfoFormat("[{0}]: Adding prim {1} in region {2}", m_name, bird.Id, m_scene.RegionInfo.RegionName);
                 SceneObjectGroup group = findByName (m_birdPrim);
 				sog = CopyPrim (group, bird.Id);
                 rootPart = sog.RootPart;

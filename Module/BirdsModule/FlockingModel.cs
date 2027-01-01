@@ -114,6 +114,9 @@ namespace OpenSimBirds.Module.BirdsModule
             set { m_desiredSeparation = value; }
 		}
 				
+		// log details such as obstacle avoidance (BirdsDebug / birds-debug)
+		public bool Debug { get; set; }
+
 		public float Tolerance {
 			get {return m_tolerance;}
             set { m_tolerance = value; }

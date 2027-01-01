@@ -45,3 +45,7 @@ Um.... I think I missed some change log here... many things were changed. Use th
 	birds now stay upright: nose up/down limited to 45 degrees, and they bank into turns
 	fixed in-world chat commands from avatars being ignored when BirdsAllowedControllers is set
 	tidied OpenSimBirds.ini.example: each setting now has its comment on the line above
+	added BirdsDebug (default off) and birds-debug on|off / /118 debug on|off: obstacle avoidance,
+	per-bird prim and console command registration messages are now only logged in debug mode
+	replies to in-world commands (such as /118 stats) now reach the avatar who typed them, on channel 0;
+	commands from scripts are still answered on the birds chat channel
