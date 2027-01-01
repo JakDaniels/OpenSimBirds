@@ -1,6 +1,6 @@
 ;; Set the Birds settings per named region
 
-[Test Region 2]
+[Test Region 1]
 
 	;; this is the default and determines whether the module does anything
 	BirdsModuleStartup = True
