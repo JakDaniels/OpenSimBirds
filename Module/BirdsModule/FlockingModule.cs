@@ -48,7 +48,7 @@ namespace OpenSimBirds.Module
     /// <summary>The module's version: the add-in version OpenSim logs at start-up and the DLL's assembly version.</summary>
     internal static class ModuleVersion
     {
-        public const string Number = "0.4.0";
+        public const string Number = "0.4.1";
     }
 }
 
@@ -164,6 +164,20 @@ namespace OpenSimBirds.Module.BirdsModule
                 // BirdsBorderSize is the documented name; older code read BirdsRegionBorderSize, so accept that too
                 m_borderSize = cnf.GetFloat("BirdsBorderSize", cnf.GetFloat("BirdsRegionBorderSize", 5f));
                 m_maxHeight = cnf.GetInt("BirdsMaxHeight", 75);
+
+                // keep the flying space usable, or placing the flock would never find a spot
+                float maxBorder = Math.Min(scene.RegionInfo.RegionSizeX, scene.RegionInfo.RegionSizeY) / 2f - 10f;
+                if (m_borderSize < 0f || m_borderSize > maxBorder)
+                {
+                    m_log.WarnFormat("[{0}]: BirdsBorderSize {1} is out of range for region {2}; using {3}.", m_name, m_borderSize, scene.RegionInfo.RegionName, Math.Clamp(m_borderSize, 0f, maxBorder));
+                    m_borderSize = Math.Clamp(m_borderSize, 0f, maxBorder);
+                }
+                int minMaxHeight = (int)FlowMap.MinHeight + 10;
+                if (m_maxHeight < minMaxHeight)
+                {
+                    m_log.WarnFormat("[{0}]: BirdsMaxHeight {1} is below the lowest flying height in region {2}; using {3}.", m_name, m_maxHeight, scene.RegionInfo.RegionName, minMaxHeight);
+                    m_maxHeight = minMaxHeight;
+                }
                 m_frameUpdateRate = cnf.GetInt("BirdsUpdateEveryNFrames", 1);
                 m_debug = cnf.GetBoolean("BirdsDebug", false);
 

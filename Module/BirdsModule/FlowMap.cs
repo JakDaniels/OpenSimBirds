@@ -154,11 +154,17 @@ namespace OpenSimBirds.Module.BirdsModule
 			}        
 		}
 
+        /// <summary>
+        /// Lowest height birds may fly at: the water (and everything below it) is marked as an obstacle
+        /// up to 21 m in Initialise. Terrain and prims above that are found by IsWithinObstacle.
+        /// </summary>
+        public const float MinHeight = 22f;
+
         public bool WouldHitObstacle (Vector3 currPos, Vector3 targetPos)
 		{
 			
 			//fail fast
-			if( IsOutOfBounds(targetPos) ) {
+			if( MovesFurtherOut(currPos, targetPos) ) {
 				return true;
 			} else if( IsWithinObstacle(targetPos) ) {
                 return true;
@@ -169,19 +175,31 @@ namespace OpenSimBirds.Module.BirdsModule
 			return false;
 		}
 		
-		public bool IsOutOfBounds(Vector3 targetPos) {
-			
-			if( targetPos.X < regionBorder ||
-				targetPos.X > regionX - regionBorder ||
-                targetPos.Y < regionBorder ||
-				targetPos.Y > regionY - regionBorder ||
-				targetPos.Z < regionBorder ||
-				targetPos.Z > regionZ ) {
+		/// <summary>
+		/// How far outside the flying space a position is (0 inside): the region border applies to X and Y only;
+		/// heights run from MinHeight to the maximum height. It used to treat everything below the border size
+		/// as out of bounds too, so with a border above the maximum height there was nowhere legal to fly.
+		/// </summary>
+		public float OutsideDistance(Vector3 pos) {
+			float d = 0f;
+			d += MathF.Max(0f, regionBorder - pos.X) + MathF.Max(0f, pos.X - (regionX - regionBorder));
+			d += MathF.Max(0f, regionBorder - pos.Y) + MathF.Max(0f, pos.Y - (regionY - regionBorder));
+			d += MathF.Max(0f, MinHeight - pos.Z) + MathF.Max(0f, pos.Z - regionZ);
+			return d;
+		}
 
-				return true;
-			}
-			
-			return false;
+		public bool IsOutOfBounds(Vector3 targetPos) {
+			return OutsideDistance(targetPos) > 0f;
+		}
+
+		/// <summary>
+		/// True if going from currPos to pos leaves the flying space or goes further out of it. A bird that is
+		/// already outside (in the border zone, or after the border was changed) may always head back in:
+		/// treating that as blocked trapped birds at edges and corners, flipping direction every frame.
+		/// </summary>
+		private bool MovesFurtherOut(Vector3 currPos, Vector3 pos) {
+			float outside = OutsideDistance(pos);
+			return outside > 0f && outside >= OutsideDistance(currPos);
 		}
 
 		public bool IntersectsObstacle (Vector3 currPos, Vector3 targetPos)
@@ -197,7 +215,7 @@ namespace OpenSimBirds.Module.BirdsModule
 			for( float i = 1f; i < length; i += 1f ) {
 				Vector3 rayPos = currPos + ( direction * i );
 				//give up if we go OOB on this ray
-				if( IsOutOfBounds( rayPos ) ){ 
+				if( MovesFurtherOut( currPos, rayPos ) ){ 
 					return true;
 				}
 				else if( IsWithinObstacle( rayPos ) ) {

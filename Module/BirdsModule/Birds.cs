@@ -102,6 +102,9 @@ namespace OpenSimBirds.Module.BirdsModule
 			// we would like to stay with our mates
 			Flock (birds);
 
+			// and to turn away from the edges of the flying space before we reach them
+			StayWithinBounds ();
+
 			// our first priority is to not hurt ourselves
 			AvoidObstacles ();
 			
@@ -242,39 +245,90 @@ namespace OpenSimBirds.Module.BirdsModule
 			}
 		}
 
+		/// <summary>
+		/// Steer gently back towards the middle when within a margin of the region border (X, Y) or of the
+		/// lowest and highest flying heights, so birds curve away instead of hitting an invisible wall.
+		/// </summary>
+		void StayWithinBounds ()
+		{
+			float margin = MathF.Max (m_model.Tolerance * 2f, 10f);
+			float border = m_flowMap.Border;
+			Vector3 desired = m_vel;
+			bool steer = false;
+
+			if (m_loc.X < border + margin) { desired.X = m_model.MaxSpeed; steer = true; }
+			else if (m_loc.X > m_regionX - border - margin) { desired.X = -m_model.MaxSpeed; steer = true; }
+			if (m_loc.Y < border + margin) { desired.Y = m_model.MaxSpeed; steer = true; }
+			else if (m_loc.Y > m_regionY - border - margin) { desired.Y = -m_model.MaxSpeed; steer = true; }
+			if (m_loc.Z < FlowMap.MinHeight + margin) { desired.Z = m_model.MaxSpeed * 0.5f; steer = true; }
+			else if (m_loc.Z > m_regionZ - margin) { desired.Z = -m_model.MaxSpeed * 0.5f; steer = true; }
+
+			if (steer) {
+				desired = BirdsUtil.Limit (desired, m_model.MaxSpeed);
+				// weighted above the flocking rules (separation is 1.5) so the edges win
+				m_acc += BirdsUtil.Limit (desired - m_vel, m_model.MaxForce) * 2f;
+			}
+		}
+
+		/// <summary>
+		/// Something is ahead: turn left or right by growing angles (30 degrees at a time, either side, up to
+		/// turning round), staying close to level, then try climbing or diving, and only then fall back to
+		/// pointing away from the nearest edge. Adding random whole-number steps to every axis, as before,
+		/// made most swerves a steep climb or dive, so birds bounced up and down.
+		/// </summary>
 		void AdjustVelocityToAvoidObstacles ()
 		{
-			for( int i = 1; i < 5; i++ ) {
-				Vector3 normVel = Vector3.Normalize(in m_vel);
-				// -i..i inclusive: Next(-i, i) never returns i, so every swerve leaned south-west and down
-				int xDelta = m_rndnums.Next (-i, i + 1);
-				int yDelta = m_rndnums.Next (-i, i + 1);
-				int zDelta = m_rndnums.Next (-i, i + 1);
-				normVel.X += xDelta;
-				normVel.Y += yDelta;
-				normVel.Z += zDelta;
-				Vector3 inFront = m_loc + Vector3.Multiply(normVel, m_model.Tolerance);
-				if( !m_flowMap.WouldHitObstacle( m_loc, inFront ) ) {
-					m_vel.X += xDelta;
-					m_vel.Y += yDelta;
-					m_vel.Z += zDelta;
-					//m_log.Info("avoided");
-					return;
+			float speed = MathF.Max (m_vel.Length (), m_model.MaxSpeed * 0.5f);
+			float heading = MathF.Abs (m_vel.X) + MathF.Abs (m_vel.Y) > 1e-4f
+				? MathF.Atan2 (m_vel.Y, m_vel.X)
+				: (float)(m_rndnums.NextDouble () * 2.0 * Math.PI);
+			float climb = m_vel.Length () > 1e-4f ? m_vel.Z / m_vel.Length () : 0f;
+			int side = m_rndnums.Next (2) == 0 ? 1 : -1;
+
+			for (int k = 1; k <= 6; k++) {
+				for (int s = 0; s < 2; s++) {
+					float angle = heading + (s == 0 ? side : -side) * k * (MathF.PI / 6f);
+					float z = Math.Clamp (climb * 0.5f + (float)(m_rndnums.NextDouble () * 0.2 - 0.1), -0.4f, 0.4f);
+					if (TrySwerve (new Vector3 (MathF.Cos (angle), MathF.Sin (angle), z), speed))
+						return;
 				}
 			}
-			//m_log.Info("didn't avoid");
-			// try increaing our acceleration
-			// or try decreasing our acceleration
-			// or turn around - coz where we came from was OK
+
+			// nothing level is clear: climb or dive, preferring whichever leads towards the middle height
+			float up = m_loc.Z < (FlowMap.MinHeight + m_regionZ) / 2f ? 1f : -1f;
+			Vector3 ahead = new (MathF.Cos (heading) * 0.5f, MathF.Sin (heading) * 0.5f, 0f);
+			if (TrySwerve (ahead + new Vector3 (0f, 0f, 0.85f * up), speed) ||
+				TrySwerve (ahead + new Vector3 (0f, 0f, -0.85f * up), speed))
+				return;
+
+			// boxed in: point each axis away from any edge we are near (not a flip, which could point us
+			// straight back out and trap us), otherwise turn round - where we came from was clear
 			float border = m_flowMap.Border;	// read each time: birds-border can change it
-			if (m_loc.X < border || m_loc.X > m_regionX - border)
+			float near = m_model.Tolerance;
+			float minSpeed = m_model.MaxSpeed * 0.5f;
+			bool nearEdge = false;
+			if (m_loc.X < border + near) { m_vel.X = MathF.Max (MathF.Abs (m_vel.X), minSpeed); nearEdge = true; }
+			else if (m_loc.X > m_regionX - border - near) { m_vel.X = -MathF.Max (MathF.Abs (m_vel.X), minSpeed); nearEdge = true; }
+			if (m_loc.Y < border + near) { m_vel.Y = MathF.Max (MathF.Abs (m_vel.Y), minSpeed); nearEdge = true; }
+			else if (m_loc.Y > m_regionY - border - near) { m_vel.Y = -MathF.Max (MathF.Abs (m_vel.Y), minSpeed); nearEdge = true; }
+			if (m_loc.Z < FlowMap.MinHeight + near) { m_vel.Z = MathF.Abs (m_vel.Z) + minSpeed * 0.5f; nearEdge = true; }
+			else if (m_loc.Z > m_regionZ - near) { m_vel.Z = -MathF.Abs (m_vel.Z) - minSpeed * 0.5f; nearEdge = true; }
+			if (!nearEdge) {
 				m_vel.X = -m_vel.X;
-            if (m_loc.Y < border || m_loc.Y > m_regionY - border)
 				m_vel.Y = -m_vel.Y;
-			if (m_loc.Z < 21 || m_loc.Z > m_regionZ )
-				m_vel.Z = -m_vel.Z;
+			}
 		}
-		
+
+		private bool TrySwerve (Vector3 direction, float speed)
+		{
+			direction = Vector3.Normalize (in direction);
+			Vector3 inFront = m_loc + direction * m_model.Tolerance;
+			if (m_flowMap.WouldHitObstacle (m_loc, inFront))
+				return false;
+			m_vel = direction * speed;
+			return true;
+		}
+
 		/// <summary>
 		/// Separate ourselves from the specified birds.
 		/// keeps us a respectable distance from our closest neighbours whilst still 
