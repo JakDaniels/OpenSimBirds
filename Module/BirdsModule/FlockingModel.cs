@@ -43,7 +43,7 @@ namespace OpenSimBirds.Module.BirdsModule
         private float m_border;
         private string m_name;
 		
-		private Random m_rnd = new Random(Environment.TickCount);
+		private static Random m_rnd => Random.Shared;
 		
 		public int Size {
 			get {return m_flock.Count;}
@@ -114,6 +114,17 @@ namespace OpenSimBirds.Module.BirdsModule
             set { m_desiredSeparation = value; }
 		}
 				
+		// log details such as obstacle avoidance (BirdsDebug / birds-debug)
+		public bool Debug { get; set; }
+
+		public float BorderSize {
+			get {return m_border;}
+			set {
+				m_border = value;
+				if (m_flowMap != null) m_flowMap.Border = value;
+			}
+		}
+
 		public float Tolerance {
 			get {return m_tolerance;}
             set { m_tolerance = value; }

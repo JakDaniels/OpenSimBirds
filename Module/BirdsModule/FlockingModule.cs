@@ -48,7 +48,7 @@ namespace OpenSimBirds.Module
     /// <summary>The module's version: the add-in version OpenSim logs at start-up and the DLL's assembly version.</summary>
     internal static class ModuleVersion
     {
-        public const string Number = "0.3.0";
+        public const string Number = "0.4.0";
     }
 }
 
@@ -86,6 +86,9 @@ namespace OpenSimBirds.Module.BirdsModule
 		private float m_tolerance;
         private float m_borderSize;
         private int m_maxHeight;
+        private bool m_debug;
+        // avatar whose chat command is being handled: replies go to them on channel 0 (scripts get channel m_chatChannel)
+        private UUID m_replyTo = UUID.Zero;
         private Vector3 m_shoutPos = new (128f, 128f, 30f);
         static readonly object m_sync = new ();
         private readonly List<UUID> m_allowedControllers = [];
@@ -158,9 +161,11 @@ namespace OpenSimBirds.Module.BirdsModule
                 m_neighbourDistance = cnf.GetFloat("BirdsNeighbourDistance", 25f);
                 m_desiredSeparation = cnf.GetFloat("BirdsDesiredSeparation", 10f);
                 m_tolerance = cnf.GetFloat("BirdsTolerance", 5f);
-                m_borderSize = cnf.GetFloat("BirdsRegionBorderSize", 5f);
+                // BirdsBorderSize is the documented name; older code read BirdsRegionBorderSize, so accept that too
+                m_borderSize = cnf.GetFloat("BirdsBorderSize", cnf.GetFloat("BirdsRegionBorderSize", 5f));
                 m_maxHeight = cnf.GetInt("BirdsMaxHeight", 75);
                 m_frameUpdateRate = cnf.GetInt("BirdsUpdateEveryNFrames", 1);
+                m_debug = cnf.GetBoolean("BirdsDebug", false);
 
                 string allowedControllers = cnf.GetString("BirdsAllowedControllers", UUID.Zero.ToString());
                 if (allowedControllers != UUID.Zero.ToString())
@@ -212,8 +217,8 @@ namespace OpenSimBirds.Module.BirdsModule
                 m_scene.EventManager.OnPrimsLoaded += PrimsLoaded;
 
                 // init module
-                m_model = new FlockingModel(m_name, m_maxSpeed, m_maxForce, m_neighbourDistance, m_desiredSeparation, m_tolerance, m_borderSize);
-                m_view = new FlockingView(m_name, m_scene) { BirdPrim = m_birdPrim };
+                m_model = new FlockingModel(m_name, m_maxSpeed, m_maxForce, m_neighbourDistance, m_desiredSeparation, m_tolerance, m_borderSize) { Debug = m_debug };
+                m_view = new FlockingView(m_name, m_scene) { BirdPrim = m_birdPrim, Debug = m_debug };
                 m_frame = 0;
                 m_shoutPos = new Vector3(scene.RegionInfo.RegionSizeX / 2f, scene.RegionInfo.RegionSizeY / 2f, 30f);
 
@@ -335,10 +340,29 @@ namespace OpenSimBirds.Module.BirdsModule
                     //m_log.InfoFormat("[{0}]: Message from object {1} with OwnerID: {2}", m_name, msg.SenderUUID, ooUUID);
                     if (m_allowedControllers.Contains(ooUUID)) reject = false;
                 }
-                if (m_allowedControllers.Contains(msg.SenderUUID)) reject = false;
+                // chat typed in a viewer only carries the client (Sender), not SenderUUID
+                UUID senderId = msg.SenderUUID;
+                if (senderId.IsZero() && msg.Sender != null) senderId = msg.Sender.AgentId;
+                if (m_allowedControllers.Contains(senderId)) reject = false;
 
                 if (reject) return; //not for us
             }
+
+            // a command typed by an avatar (not a script) is answered to that avatar on channel 0,
+            // because viewers do not show chat on other channels
+            m_replyTo = msg.SenderObject == null && msg.Sender != null ? msg.Sender.AgentId : UUID.Zero;
+            try
+            {
+                HandleChatCommand(msg);
+            }
+            finally
+            {
+                m_replyTo = UUID.Zero;
+            }
+        }
+
+        private void HandleChatCommand(OSChatMessage msg)
+        {
 
 			// try and parse a valid cmd from this msg
 			string cmd = msg.Message; //.ToLower ();
@@ -357,6 +381,8 @@ namespace OpenSimBirds.Module.BirdsModule
                 HandleDisableCmd(m_name, args);
 			} else if (cmd.StartsWith ("size")) {
 				HandleSetSizeCmd (m_name, args);
+			} else if (cmd.StartsWith ("debug")) {
+				HandleSetDebugCmd (m_name, args);
 			} else if (cmd.StartsWith ("stats")) {
 				HandleShowStatsCmd (m_name, args);
 			} else if (cmd.StartsWith ("prim")) {
@@ -371,6 +397,8 @@ namespace OpenSimBirds.Module.BirdsModule
                 HandleSetDesiredSeparationCmd(m_name, args);
             } else if (cmd.StartsWith("tolerance")) {
                 HandleSetToleranceCmd(m_name, args);
+            } else if (cmd.StartsWith("border")) {
+                HandleSetBorderSizeCmd(m_name, args);
 			} else if (cmd.StartsWith ("framerate")) {
 				HandleSetFrameRateCmd (m_name, args);
 			}
@@ -387,7 +415,7 @@ namespace OpenSimBirds.Module.BirdsModule
 			if (args.Trim ().Length > 0) {
 				argStr = " <" + args + "> ";
 			}
-            m_log.InfoFormat("[{0}]: Adding console command {1} - {2} to region {3}", m_name, "birds-" + cmd + argStr, help, m_scene.RegionInfo.RegionName);
+            if (m_debug) m_log.InfoFormat("[{0}]: Adding console command {1} - {2} to region {3}", m_name, "birds-" + cmd + argStr, help, m_scene.RegionInfo.RegionName);
             //m_scene.AddCommand (this, "birds-" + cmd, "birds-" + cmd + argStr, help, fn);
             m_console.Commands.AddCommand(m_name, false, "birds-" + cmd, "birds-" + cmd + argStr, help, fn);
         }
@@ -401,12 +429,14 @@ namespace OpenSimBirds.Module.BirdsModule
 			AddCommand ("size", "num", "Adjust the size of the flock ", HandleSetSizeCmd);
 			AddCommand ("prim", "name", "Set the prim used for each bird to that passed in", HandleSetPrimCmd);
             AddCommand ("speed", "num", "Set the maximum velocity each bird may achieve", HandleSetMaxSpeedCmd);
-            AddCommand("force", "num", "Set the maximum force each bird may accelerate", HandleSetMaxForceCmd);
-            AddCommand("distance", "num", "Set the maximum distance that other birds are to be considered in the same flock as us", HandleSetNeighbourDistanceCmd);
-            AddCommand("separation", "num", "How far away from other birds we would like to stay", HandleSetDesiredSeparationCmd);
-            AddCommand("tolerance", "num", "How close to the edges of things can we get without being worried", HandleSetToleranceCmd);
-            AddCommand("stats", "", "Show birds stats", HandleShowStatsCmd);
-            AddCommand("framerate", "num", "[debugging] only update birds every <num> frames", HandleSetFrameRateCmd);
+            AddCommand ("force", "num", "Set the maximum force each bird may accelerate", HandleSetMaxForceCmd);
+            AddCommand ("distance", "num", "Set the maximum distance that other birds are to be considered in the same flock as us", HandleSetNeighbourDistanceCmd);
+            AddCommand ("separation", "num", "How far away from other birds we would like to stay", HandleSetDesiredSeparationCmd);
+            AddCommand ("tolerance", "num", "How close to the edges of things can we get without being worried", HandleSetToleranceCmd);
+            AddCommand ("border", "num", "How close to the edge of the region can we get", HandleSetBorderSizeCmd);
+            AddCommand ("stats", "", "Show birds stats", HandleShowStatsCmd);
+            AddCommand ("debug", "on|off", "Log details such as obstacle avoidance and each bird prim added or removed", HandleSetDebugCmd);
+            AddCommand ("framerate", "num", "[debugging] only update birds every <num> frames", HandleSetFrameRateCmd);
         }
 
       
@@ -421,7 +451,7 @@ namespace OpenSimBirds.Module.BirdsModule
 		private bool IsInWorldCmd (ref string [] args)
 		{
 			if (args.Length > 0 && args [^1].Equals ("<ui>")) {
-                m_log.InfoFormat("[{0}]: Inworld command detected in region {1}", m_name, m_scene.RegionInfo.RegionName);
+                if (m_debug) m_log.InfoFormat("[{0}]: Inworld command detected in region {1}", m_name, m_scene.RegionInfo.RegionName);
                 return true;
 			}
             return false;
@@ -434,7 +464,10 @@ namespace OpenSimBirds.Module.BirdsModule
 				//if (m_scene.TryGetClient (m_owner, out ownerAPI)) {
 				//	ownerAPI.SendBlueBoxMessage (m_owner, "Birds", response);
 				//}
-                SendSimChat(response, m_chatChannel);
+                if (m_replyTo.IsNotZero())
+                    m_scene.SimChat(response, ChatTypeEnum.Region, 0, m_shoutPos, m_name, UUID.Zero, m_replyTo, false, false);
+                else
+                    SendSimChat(response, m_chatChannel);
 			} else {
 				MainConsole.Instance.Output (response);
 			}
@@ -536,6 +569,7 @@ namespace OpenSimBirds.Module.BirdsModule
                 ShowResponse("birds-separation = " + m_model.DesiredSeparation, inWorld);
                 ShowResponse("birds-tolerance = " + m_model.Tolerance, inWorld);
                 ShowResponse("birds-border = " + m_borderSize, inWorld);
+                ShowResponse("birds-debug = " + (m_debug ? "True" : "False"), inWorld);
 
                 for (i = 0; i < s; i++)
                 {
@@ -638,6 +672,46 @@ namespace OpenSimBirds.Module.BirdsModule
                 {
                     m_model.Tolerance = tolerance;
                     m_log.InfoFormat("[{0}]: Birds tolerance is set to {1} in region {2}.", m_name, tolerance, m_scene.RegionInfo.RegionName);
+                }
+            }
+        }
+
+        public void HandleSetDebugCmd(string module, string[] args)
+        {
+            if (m_ready && ShouldHandleCmd())
+            {
+                if (args.Length < 2 || args[1] == "<ui>")
+                {
+                    ShowResponse("birds-debug = " + (m_debug ? "True" : "False"), IsInWorldCmd(ref args));
+                    return;
+                }
+                string value = args[1].Trim().ToLowerInvariant();
+                bool debug = value == "on" || value == "true" || value == "1";
+                lock (m_sync)
+                {
+                    m_debug = debug;
+                    m_model.Debug = debug;
+                    m_view.Debug = debug;
+                }
+                m_log.InfoFormat("[{0}]: Birds debug logging is {1} in region {2}.", m_name, debug ? "on" : "off", m_scene.RegionInfo.RegionName);
+            }
+        }
+
+        public void HandleSetBorderSizeCmd(string module, string[] args)
+        {
+            if (m_ready && ShouldHandleCmd())
+            {
+                float borderSize = (float)Convert.ToDecimal(args[1]);
+                if (borderSize < 0f || borderSize >= Math.Min(m_scene.RegionInfo.RegionSizeX, m_scene.RegionInfo.RegionSizeY) / 2f)
+                {
+                    m_log.WarnFormat("[{0}]: Birds region border size {1} is out of range in region {2}.", m_name, borderSize, m_scene.RegionInfo.RegionName);
+                    return;
+                }
+                lock (m_sync)
+                {
+                    m_borderSize = borderSize;
+                    m_model.BorderSize = borderSize;
+                    m_log.InfoFormat("[{0}]: Birds region border size is set to {1} in region {2}.", m_name, borderSize, m_scene.RegionInfo.RegionName);
                 }
             }
         }

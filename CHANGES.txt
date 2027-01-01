@@ -37,3 +37,17 @@ Um.... I think I missed some change log here... many things were changed. Use th
 	added basic security. It's now possible to specify a list of allowed UUIDs (or ESTATE_MANAGER or 
 	ESTATE_OWNER) of avatars that can send commands to the module from chat, or of object owners
 	if the commands are from a script.
+
+01/01/2027 - version 0.4.0
+	fixed flocks drifting into the south-west corner (most visible on varregions): random steering
+	leaned towards -X, -Y and down, and birds made at the same moment shared a random seed
+	fixed obstacle look-ahead checking 5, 10, 15 and 20 m ahead instead of every metre up to 5 m
+	birds now stay upright: nose up/down limited to 45 degrees, and they bank into turns
+	fixed in-world chat commands from avatars being ignored when BirdsAllowedControllers is set
+	tidied OpenSimBirds.ini.example: each setting now has its comment on the line above
+	added BirdsDebug (default off) and birds-debug on|off / /118 debug on|off: obstacle avoidance,
+	per-bird prim and console command registration messages are now only logged in debug mode
+	replies to in-world commands (such as /118 stats) now reach the avatar who typed them, on channel 0;
+	commands from scripts are still answered on the birds chat channel
+	added birds-border <num> / /118 border <num> to change the region border size while running
+	fixed BirdsBorderSize being ignored: the code read BirdsRegionBorderSize (still accepted)

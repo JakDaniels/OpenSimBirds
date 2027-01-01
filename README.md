@@ -56,6 +56,7 @@ Here is an example config:
  BirdsBorderSize = 5         ;how close to the edge of a region can we get?
  BirdsMaxHeight = 256        ;how high are we allowed to flock
  BirdsUpdateEveryNFrames = 1 ;update bird positions every N simulator frames
+ BirdsDebug = False          ;log details such as obstacle avoidance (also: birds-debug on|off)
  BirdsPrim = SeaGull1        ;By default the module will create a flock of plain wooden spheres,
                              ;however this can be overridden to the name of an existing prim that
                              ;needs to already exist in the scene - i.e. be rezzed in the region.
@@ -81,6 +82,7 @@ birds-disable or /118 disable                   ;stop all birds and remove them 
 birds-prim <name> or /118 prim <name>           ;change the bird prim to a prim already rezzed in the scene
 birds-stats or /118 stats                       ;show all the parameters and list the bird prim names and uuids
 birds-framerate <num> or /118 framerate <num>   ;only update the flock positions every <num> frames
+birds-debug <on|off> or /118 debug <on|off>     ;log details such as obstacle avoidance and each bird prim added or removed
                                                 ;only really useful for photography and debugging bird
                                                 ;behaviour
 ```
@@ -94,6 +96,7 @@ birds-force <num> or /118 force <num>           ;change the maximum force each b
 birds-distance <num> or /118 distance <num>     ;change the maximum distance that other birds are to be considered in the same flock as us
 birds-separation <num> or /118 separation <num> ;sets how far away from other birds we would like to stay
 birds-tolerance <num> or /118 tolerance <num>   ;sets how close to the edges of things can we get without being worried
+birds-border <num> or /118 border <num>         ;sets how close to the edge of the region we can get
 ```
 
 Of course if distance is less than separation then the birds will never flock. The other way around and they will always eventually form one or more flocks.
@@ -132,6 +135,7 @@ birds-distance = 25
 birds-separation = 10
 birds-tolerance = 5
 birds-border = 5
+birds-debug = False
 birds-prim0 = OpenSimBirds0 : 01abef79-7fb2-4c8d-831e-62ce1ce878f1 :
 birds-prim1 = OpenSimBirds1 : af85996d-af4d-4dda-bc89-721c51e09d0c :
 birds-prim2 = OpenSimBirds2 : ca766390-1877-4b19-a29e-4590cf40aece :

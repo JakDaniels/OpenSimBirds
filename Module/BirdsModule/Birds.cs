@@ -39,14 +39,14 @@ namespace OpenSimBirds.Module.BirdsModule
 		private Vector3 m_loc;
 		private Vector3 m_vel;
 		private Vector3 m_acc;
-		private readonly Random m_rndnums = new (Environment.TickCount);
+		// one shared, thread-safe generator: birds made in the same tick no longer share a seed (and the same "random" choices)
+		private static Random m_rndnums => Random.Shared;
 
 		private readonly FlockingModel m_model;
 		private readonly FlowMap m_flowMap;
         private readonly int m_regionX;
         private readonly int m_regionY;
         private readonly int m_regionZ;
-        private readonly float m_regionBorder;
 		
 		/// <summary>
 		/// Initializes a new instance of the <see cref="OpenSimBirds.Module.BirdsModule.Bird"/> class.
@@ -64,15 +64,20 @@ namespace OpenSimBirds.Module.BirdsModule
 		{
 			m_id = id;
 			m_acc = Vector3.Zero;
-			m_vel = new Vector3 (m_rndnums.Next (-1, 1), m_rndnums.Next (-1, 1), m_rndnums.Next (-1, 1));
+			// each component in [-1, 1): Next(-1, 1) only ever gave -1 or 0, so every bird started heading south-west and down
+			m_vel = new Vector3 (RandomComponent (), RandomComponent (), RandomComponent ());
 			m_model = model;
 			m_flowMap = flowMap;
             m_regionX = m_flowMap.LengthX;
             m_regionY = m_flowMap.LengthY;
             m_regionZ = m_flowMap.LengthZ;
-            m_regionBorder = m_flowMap.Border;
 		}
 		      
+		private static float RandomComponent ()
+		{
+			return (float)(m_rndnums.NextDouble () * 2.0 - 1.0);
+		}
+
 		public Vector3 Location {
 			get { return m_loc;}
 			set { m_loc = value; }
@@ -231,7 +236,7 @@ namespace OpenSimBirds.Module.BirdsModule
 			Vector3 inFront = m_loc + Vector3.Multiply(normVel, m_model.Tolerance);
 			if( m_flowMap.WouldHitObstacle( m_loc, inFront ) ) {
 				int hits = System.Threading.Interlocked.Increment(ref s_avoidHits);
-				if (hits <= 5 || hits % 200 == 0)
+				if (m_model.Debug && (hits <= 5 || hits % 200 == 0))
 					m_log.InfoFormat("[OpenSimBirds]: AvoidObstacles triggered (count={0}) bird={1} loc={2} inFront={3}", hits, m_id, m_loc, inFront);
 				AdjustVelocityToAvoidObstacles ();
 			}
@@ -241,9 +246,10 @@ namespace OpenSimBirds.Module.BirdsModule
 		{
 			for( int i = 1; i < 5; i++ ) {
 				Vector3 normVel = Vector3.Normalize(in m_vel);
-				int xDelta = m_rndnums.Next (-i, i);
-				int yDelta = m_rndnums.Next (-i, i);
-				int zDelta = m_rndnums.Next (-i, i);
+				// -i..i inclusive: Next(-i, i) never returns i, so every swerve leaned south-west and down
+				int xDelta = m_rndnums.Next (-i, i + 1);
+				int yDelta = m_rndnums.Next (-i, i + 1);
+				int zDelta = m_rndnums.Next (-i, i + 1);
 				normVel.X += xDelta;
 				normVel.Y += yDelta;
 				normVel.Z += zDelta;
@@ -260,9 +266,10 @@ namespace OpenSimBirds.Module.BirdsModule
 			// try increaing our acceleration
 			// or try decreasing our acceleration
 			// or turn around - coz where we came from was OK
-			if (m_loc.X < m_regionBorder || m_loc.X > m_regionX - m_regionBorder)
+			float border = m_flowMap.Border;	// read each time: birds-border can change it
+			if (m_loc.X < border || m_loc.X > m_regionX - border)
 				m_vel.X = -m_vel.X;
-            if (m_loc.Y < m_regionBorder || m_loc.Y > m_regionY - m_regionBorder)
+            if (m_loc.Y < border || m_loc.Y > m_regionY - border)
 				m_vel.Y = -m_vel.Y;
 			if (m_loc.Z < 21 || m_loc.Z > m_regionZ )
 				m_vel.Z = -m_vel.Z;

@@ -107,8 +107,9 @@ namespace OpenSimBirds.Module.BirdsModule
 		public int LengthZ {
 			get {return (int)regionZ;}
 		}
-        public int Border  {
-            get {return (int)regionBorder;}
+        public float Border  {
+            get {return regionBorder;}
+            set {regionBorder = value;}
         }
 		public void map(int x, int y, int  z)
 		{
@@ -189,6 +190,9 @@ namespace OpenSimBirds.Module.BirdsModule
 			// Ray trace the Vector and fail as soon as we hit something
 			Vector3 direction = targetPos - currPos;
 			float length = direction.Length();
+			if (length <= 0f)
+				return false;
+			direction /= length;	// unit vector, so the loop below steps 1 m at a time up to targetPos (it used to step a whole look-ahead each time)
 			// check every metre
 			for( float i = 1f; i < length; i += 1f ) {
 				Vector3 rayPos = currPos + ( direction * i );
