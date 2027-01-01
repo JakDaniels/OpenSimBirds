@@ -43,7 +43,7 @@ namespace OpenSimBirds.Module.BirdsModule
         private float m_border;
         private string m_name;
 		
-		private Random m_rnd = new Random(Environment.TickCount);
+		private static Random m_rnd => Random.Shared;
 		
 		public int Size {
 			get {return m_flock.Count;}

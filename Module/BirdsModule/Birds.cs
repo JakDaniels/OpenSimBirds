@@ -39,7 +39,8 @@ namespace OpenSimBirds.Module.BirdsModule
 		private Vector3 m_loc;
 		private Vector3 m_vel;
 		private Vector3 m_acc;
-		private readonly Random m_rndnums = new (Environment.TickCount);
+		// one shared, thread-safe generator: birds made in the same tick no longer share a seed (and the same "random" choices)
+		private static Random m_rndnums => Random.Shared;
 
 		private readonly FlockingModel m_model;
 		private readonly FlowMap m_flowMap;
@@ -64,7 +65,8 @@ namespace OpenSimBirds.Module.BirdsModule
 		{
 			m_id = id;
 			m_acc = Vector3.Zero;
-			m_vel = new Vector3 (m_rndnums.Next (-1, 1), m_rndnums.Next (-1, 1), m_rndnums.Next (-1, 1));
+			// each component in [-1, 1): Next(-1, 1) only ever gave -1 or 0, so every bird started heading south-west and down
+			m_vel = new Vector3 (RandomComponent (), RandomComponent (), RandomComponent ());
 			m_model = model;
 			m_flowMap = flowMap;
             m_regionX = m_flowMap.LengthX;
@@ -73,6 +75,11 @@ namespace OpenSimBirds.Module.BirdsModule
             m_regionBorder = m_flowMap.Border;
 		}
 		      
+		private static float RandomComponent ()
+		{
+			return (float)(m_rndnums.NextDouble () * 2.0 - 1.0);
+		}
+
 		public Vector3 Location {
 			get { return m_loc;}
 			set { m_loc = value; }
@@ -241,9 +248,10 @@ namespace OpenSimBirds.Module.BirdsModule
 		{
 			for( int i = 1; i < 5; i++ ) {
 				Vector3 normVel = Vector3.Normalize(in m_vel);
-				int xDelta = m_rndnums.Next (-i, i);
-				int yDelta = m_rndnums.Next (-i, i);
-				int zDelta = m_rndnums.Next (-i, i);
+				// -i..i inclusive: Next(-i, i) never returns i, so every swerve leaned south-west and down
+				int xDelta = m_rndnums.Next (-i, i + 1);
+				int yDelta = m_rndnums.Next (-i, i + 1);
+				int zDelta = m_rndnums.Next (-i, i + 1);
 				normVel.X += xDelta;
 				normVel.Y += yDelta;
 				normVel.Z += zDelta;

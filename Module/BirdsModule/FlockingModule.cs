@@ -335,7 +335,10 @@ namespace OpenSimBirds.Module.BirdsModule
                     //m_log.InfoFormat("[{0}]: Message from object {1} with OwnerID: {2}", m_name, msg.SenderUUID, ooUUID);
                     if (m_allowedControllers.Contains(ooUUID)) reject = false;
                 }
-                if (m_allowedControllers.Contains(msg.SenderUUID)) reject = false;
+                // chat typed in a viewer only carries the client (Sender), not SenderUUID
+                UUID senderId = msg.SenderUUID;
+                if (senderId.IsZero() && msg.Sender != null) senderId = msg.Sender.AgentId;
+                if (m_allowedControllers.Contains(senderId)) reject = false;
 
                 if (reject) return; //not for us
             }

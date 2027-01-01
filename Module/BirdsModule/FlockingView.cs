@@ -44,6 +44,14 @@ namespace OpenSimBirds.Module.BirdsModule
 		
 		
 		private Dictionary<string, SceneObjectGroup> m_sogMap = new Dictionary<string, SceneObjectGroup> ();
+
+		// heading and bank each bird had at its last update, for banking into turns
+		private readonly Dictionary<string, (float Yaw, float Roll)> m_attitude = new ();
+
+		private const float MaxPitch = MathF.PI / 4f;   // nose up/down at most 45 degrees
+		private const float MaxRoll = MathF.PI / 4f;    // bank at most 45 degrees
+		private const float BankPerTurn = 5f;           // radians of bank per radian of heading change per update
+		private const float BankSmoothing = 0.2f;       // share of the way to the target bank taken each update
 				
 		public FlockingView (String moduleName, Scene scene)
 		{
@@ -71,6 +79,7 @@ namespace OpenSimBirds.Module.BirdsModule
                 m_scene.DeleteSceneObject(sog, false);
             }
             m_sogMap.Clear();
+            m_attitude.Clear();
             m_scene.ForceClientUpdate();
  		}
 
@@ -112,23 +121,78 @@ namespace OpenSimBirds.Module.BirdsModule
                 //sog.UpdatePrimFlags(rootPart.LocalId, false, false, true, false);
 			}
 			
-			Quaternion rotation = CalcRotationToEndpoint (sog, sog.AbsolutePosition, bird.Location);
+			Quaternion rotation = CalcAttitude (bird);
 			sog.UpdateGroupRotationPR( bird.Location, rotation);
 		}
-		
-		private static Quaternion CalcRotationToEndpoint (SceneObjectGroup copy, Vector3 sv, Vector3 ev)
-		{
-			//llSetRot(llRotBetween(<1,0,0>,llVecNorm(targetPosition - llGetPos())));
-			// bird wil fly x forwards and Z up
-			
-			Vector3 currDirVec = Vector3.UnitX;
-			Vector3 desiredDirVec = Vector3.Subtract (ev, sv);
-			desiredDirVec.Normalize ();
 
-			Quaternion rot = Vector3.RotationBetween (currDirVec, desiredDirVec);
-			return rot;
+		/// <summary>
+		/// Points the bird (which flies along its local +X with +Z up) along its velocity, building the
+		/// rotation from heading, pitch and roll so it can never end up on its back: heading is free,
+		/// pitch is limited to MaxPitch and the roll is a bank into the turn of at most MaxRoll.
+		/// </summary>
+		private Quaternion CalcAttitude (Bird bird)
+		{
+			Vector3 v = bird.Velocity;
+			float horizontal = MathF.Sqrt (v.X * v.X + v.Y * v.Y);
+
+			bool known = m_attitude.TryGetValue (bird.Id, out var last);
+			// keep the last heading while (almost) hovering or climbing straight up, where it is undefined
+			float yaw = horizontal > 1e-3f ? MathF.Atan2 (v.Y, v.X) : (known ? last.Yaw : 0f);
+			float pitch = Math.Clamp (MathF.Atan2 (v.Z, horizontal), -MaxPitch, MaxPitch);
+
+			float roll = 0f;
+			if (known) {
+				float turn = yaw - last.Yaw;   // positive = turning left (anticlockwise seen from above)
+				if (turn > MathF.PI) turn -= 2f * MathF.PI;
+				else if (turn < -MathF.PI) turn += 2f * MathF.PI;
+				// left turn: left wing down, which is a negative roll about the forward axis
+				float target = Math.Clamp (-turn * BankPerTurn, -MaxRoll, MaxRoll);
+				roll = last.Roll + (target - last.Roll) * BankSmoothing;
+			}
+			m_attitude [bird.Id] = (yaw, roll);
+
+			return FromHeadingPitchRoll (yaw, pitch, roll);
 		}
-		
+
+		/// <summary>
+		/// Rotation taking local +X to the heading (yaw about world Z, pitch up from the horizontal) and then
+		/// rolling about that forward axis (positive roll lifts the left wing, +Y).
+		/// </summary>
+		internal static Quaternion FromHeadingPitchRoll (float yaw, float pitch, float roll)
+		{
+			float cy = MathF.Cos (yaw), sy = MathF.Sin (yaw);
+			float cp = MathF.Cos (pitch), sp = MathF.Sin (pitch);
+			float cr = MathF.Cos (roll), sr = MathF.Sin (roll);
+
+			Vector3 fwd = new (cp * cy, cp * sy, sp);
+			Vector3 left0 = new (-sy, cy, 0f);
+			Vector3 up0 = Vector3.Cross (fwd, left0);
+			Vector3 left = left0 * cr + up0 * sr;
+			Vector3 up = up0 * cr - left0 * sr;
+
+			// rotation matrix with columns fwd, left, up, turned into a quaternion
+			float m00 = fwd.X, m10 = fwd.Y, m20 = fwd.Z;
+			float m01 = left.X, m11 = left.Y, m21 = left.Z;
+			float m02 = up.X, m12 = up.Y, m22 = up.Z;
+			float trace = m00 + m11 + m22;
+			Quaternion q;
+			if (trace > 0f) {
+				float s = MathF.Sqrt (trace + 1f) * 2f;
+				q = new Quaternion ((m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25f * s);
+			} else if (m00 > m11 && m00 > m22) {
+				float s = MathF.Sqrt (1f + m00 - m11 - m22) * 2f;
+				q = new Quaternion (0.25f * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s);
+			} else if (m11 > m22) {
+				float s = MathF.Sqrt (1f + m11 - m00 - m22) * 2f;
+				q = new Quaternion ((m01 + m10) / s, 0.25f * s, (m12 + m21) / s, (m02 - m20) / s);
+			} else {
+				float s = MathF.Sqrt (1f + m22 - m00 - m11) * 2f;
+				q = new Quaternion ((m02 + m20) / s, (m12 + m21) / s, 0.25f * s, (m10 - m01) / s);
+			}
+			q.Normalize ();
+			return q;
+		}
+
 		private SceneObjectGroup CopyPrim (SceneObjectGroup prim, string name)
 		{
 			SceneObjectGroup copy = prim.Copy (true);
