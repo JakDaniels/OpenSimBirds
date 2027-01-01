@@ -66,3 +66,9 @@ Um.... I think I missed some change log here... many things were changed. Use th
 	the water and BirdsMaxHeight: birds now always keep at least half their maximum speed across the
 	ground and climb or dive no steeper than 45 degrees
 	fixed birds swinging from side to side when moving almost vertically
+
+01/01/2027 - version 0.4.3
+	birds-stats / /118 stats now shows the module version
+	fixed birds bouncing up and down and jiggling after a region restart: the flock was placed before
+	the region's objects were loaded, so birds could start inside one and then could not get out. The
+	flock is now placed again once objects are loaded, and a bird inside an obstacle flies on out of it

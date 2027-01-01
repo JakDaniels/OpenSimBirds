@@ -72,22 +72,36 @@ namespace OpenSimBirds.Module.BirdsModule
 		{
 			Bird Bird = new Bird (name, this, m_flowMap);
 			
-			// find an initial random location for this Bird
-			// somewhere not within an obstacle, and inside the border
-			// random between 0 + border, max is 256 - border
-			// height is just above water to Max height
-			int xInit = m_flowMap.LengthX - randBetween((int) m_border, m_flowMap.LengthX- (int)m_border);
-			int yInit = m_flowMap.LengthY - randBetween((int) m_border, m_flowMap.LengthY - (int) m_border);
-            int zInit =  randBetween((int)FlowMap.MinHeight, m_flowMap.LengthZ);
-			
-			while( m_flowMap.IsWithinObstacle( xInit, yInit, zInit ) || m_flowMap.IsOutOfBounds( new Vector3(xInit, yInit, zInit) ) ){
-				xInit = m_flowMap.LengthX - randBetween((int) m_border, m_flowMap.LengthX- (int)m_border);
-                yInit = m_flowMap.LengthY - randBetween((int)m_border, m_flowMap.LengthY - (int)m_border);
-                zInit = randBetween((int)FlowMap.MinHeight, m_flowMap.LengthZ);
-            }
-				
-			Bird.Location = new Vector3 (Convert.ToSingle(xInit), Convert.ToSingle(yInit), Convert.ToSingle(zInit));
+			Bird.Location = FindStartPosition ();
 			m_flock.Add (Bird);
+		}
+
+		/// <summary>
+		/// A random position inside the flying space (within the border, from the lowest flying height to the
+		/// maximum height) that is not inside an obstacle. Gives up after many tries rather than loop forever
+		/// when a region has nowhere free.
+		/// </summary>
+		private Vector3 FindStartPosition ()
+		{
+			int xInit = 0, yInit = 0, zInit = 0;
+			for (int tries = 0; tries < 10000; tries++) {
+				xInit = m_flowMap.LengthX - randBetween((int) m_border, m_flowMap.LengthX - (int) m_border);
+				yInit = m_flowMap.LengthY - randBetween((int) m_border, m_flowMap.LengthY - (int) m_border);
+				zInit = randBetween((int)FlowMap.MinHeight, m_flowMap.LengthZ);
+				if (!m_flowMap.IsWithinObstacle( xInit, yInit, zInit ) && !m_flowMap.IsOutOfBounds( new Vector3(xInit, yInit, zInit) ))
+					break;
+			}
+			return new Vector3 (Convert.ToSingle(xInit), Convert.ToSingle(yInit), Convert.ToSingle(zInit));
+		}
+
+		/// <summary>
+		/// Move every bird to a new start position: used once the region's objects are known, because the flock
+		/// is first placed before they are loaded and birds could start inside them.
+		/// </summary>
+		public void PlaceFlockAgain ()
+		{
+			foreach (Bird b in m_flock)
+				b.Location = FindStartPosition ();
 		}
 
 		private int randBetween(int min, int max)

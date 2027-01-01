@@ -260,6 +260,15 @@ namespace OpenSimBirds.Module.BirdsModule
 
 		void AvoidObstacles ()
 		{
+			// already inside something (a prim or linkset box, the terrain, the water, above the maximum
+			// height)? Every way out would look blocked and the bird would jiggle on the spot, so fly on
+			// through - birds are phantom - climbing unless near the top, until clear
+			if( m_flowMap.IsWithinObstacle( m_loc ) ) {
+				if (m_loc.Z < m_regionZ - m_model.Tolerance)
+					m_vel.Z = MathF.Max (m_vel.Z, m_model.MaxSpeed * 0.5f);
+				return;
+			}
+
 			//look tolerance metres ahead
 			Vector3 normVel = Vector3.Normalize(in m_vel);
 			Vector3 inFront = m_loc + Vector3.Multiply(normVel, m_model.Tolerance);
