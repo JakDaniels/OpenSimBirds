@@ -96,6 +96,7 @@ birds-force <num> or /118 force <num>           ;change the maximum force each b
 birds-distance <num> or /118 distance <num>     ;change the maximum distance that other birds are to be considered in the same flock as us
 birds-separation <num> or /118 separation <num> ;sets how far away from other birds we would like to stay
 birds-tolerance <num> or /118 tolerance <num>   ;sets how close to the edges of things can we get without being worried
+birds-border <num> or /118 border <num>         ;sets how close to the edge of the region we can get
 ```
 
 Of course if distance is less than separation then the birds will never flock. The other way around and they will always eventually form one or more flocks.

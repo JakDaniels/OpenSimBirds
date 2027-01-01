@@ -49,3 +49,5 @@ Um.... I think I missed some change log here... many things were changed. Use th
 	per-bird prim and console command registration messages are now only logged in debug mode
 	replies to in-world commands (such as /118 stats) now reach the avatar who typed them, on channel 0;
 	commands from scripts are still answered on the birds chat channel
+	added birds-border <num> / /118 border <num> to change the region border size while running
+	fixed BirdsBorderSize being ignored: the code read BirdsRegionBorderSize (still accepted)

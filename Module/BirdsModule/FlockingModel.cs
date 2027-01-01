@@ -117,6 +117,14 @@ namespace OpenSimBirds.Module.BirdsModule
 		// log details such as obstacle avoidance (BirdsDebug / birds-debug)
 		public bool Debug { get; set; }
 
+		public float BorderSize {
+			get {return m_border;}
+			set {
+				m_border = value;
+				if (m_flowMap != null) m_flowMap.Border = value;
+			}
+		}
+
 		public float Tolerance {
 			get {return m_tolerance;}
             set { m_tolerance = value; }

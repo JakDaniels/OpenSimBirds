@@ -107,8 +107,9 @@ namespace OpenSimBirds.Module.BirdsModule
 		public int LengthZ {
 			get {return (int)regionZ;}
 		}
-        public int Border  {
-            get {return (int)regionBorder;}
+        public float Border  {
+            get {return regionBorder;}
+            set {regionBorder = value;}
         }
 		public void map(int x, int y, int  z)
 		{

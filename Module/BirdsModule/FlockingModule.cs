@@ -161,7 +161,8 @@ namespace OpenSimBirds.Module.BirdsModule
                 m_neighbourDistance = cnf.GetFloat("BirdsNeighbourDistance", 25f);
                 m_desiredSeparation = cnf.GetFloat("BirdsDesiredSeparation", 10f);
                 m_tolerance = cnf.GetFloat("BirdsTolerance", 5f);
-                m_borderSize = cnf.GetFloat("BirdsRegionBorderSize", 5f);
+                // BirdsBorderSize is the documented name; older code read BirdsRegionBorderSize, so accept that too
+                m_borderSize = cnf.GetFloat("BirdsBorderSize", cnf.GetFloat("BirdsRegionBorderSize", 5f));
                 m_maxHeight = cnf.GetInt("BirdsMaxHeight", 75);
                 m_frameUpdateRate = cnf.GetInt("BirdsUpdateEveryNFrames", 1);
                 m_debug = cnf.GetBoolean("BirdsDebug", false);
@@ -396,6 +397,8 @@ namespace OpenSimBirds.Module.BirdsModule
                 HandleSetDesiredSeparationCmd(m_name, args);
             } else if (cmd.StartsWith("tolerance")) {
                 HandleSetToleranceCmd(m_name, args);
+            } else if (cmd.StartsWith("border")) {
+                HandleSetBorderSizeCmd(m_name, args);
 			} else if (cmd.StartsWith ("framerate")) {
 				HandleSetFrameRateCmd (m_name, args);
 			}
@@ -699,8 +702,14 @@ namespace OpenSimBirds.Module.BirdsModule
             if (m_ready && ShouldHandleCmd())
             {
                 float borderSize = (float)Convert.ToDecimal(args[1]);
+                if (borderSize < 0f || borderSize >= Math.Min(m_scene.RegionInfo.RegionSizeX, m_scene.RegionInfo.RegionSizeY) / 2f)
+                {
+                    m_log.WarnFormat("[{0}]: Birds region border size {1} is out of range in region {2}.", m_name, borderSize, m_scene.RegionInfo.RegionName);
+                    return;
+                }
                 lock (m_sync)
                 {
+                    m_borderSize = borderSize;
                     m_model.BorderSize = borderSize;
                     m_log.InfoFormat("[{0}]: Birds region border size is set to {1} in region {2}.", m_name, borderSize, m_scene.RegionInfo.RegionName);
                 }

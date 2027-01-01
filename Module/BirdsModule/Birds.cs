@@ -47,7 +47,6 @@ namespace OpenSimBirds.Module.BirdsModule
         private readonly int m_regionX;
         private readonly int m_regionY;
         private readonly int m_regionZ;
-        private readonly float m_regionBorder;
 		
 		/// <summary>
 		/// Initializes a new instance of the <see cref="OpenSimBirds.Module.BirdsModule.Bird"/> class.
@@ -72,7 +71,6 @@ namespace OpenSimBirds.Module.BirdsModule
             m_regionX = m_flowMap.LengthX;
             m_regionY = m_flowMap.LengthY;
             m_regionZ = m_flowMap.LengthZ;
-            m_regionBorder = m_flowMap.Border;
 		}
 		      
 		private static float RandomComponent ()
@@ -268,9 +266,10 @@ namespace OpenSimBirds.Module.BirdsModule
 			// try increaing our acceleration
 			// or try decreasing our acceleration
 			// or turn around - coz where we came from was OK
-			if (m_loc.X < m_regionBorder || m_loc.X > m_regionX - m_regionBorder)
+			float border = m_flowMap.Border;	// read each time: birds-border can change it
+			if (m_loc.X < border || m_loc.X > m_regionX - border)
 				m_vel.X = -m_vel.X;
-            if (m_loc.Y < m_regionBorder || m_loc.Y > m_regionY - m_regionBorder)
+            if (m_loc.Y < border || m_loc.Y > m_regionY - border)
 				m_vel.Y = -m_vel.Y;
 			if (m_loc.Z < 21 || m_loc.Z > m_regionZ )
 				m_vel.Z = -m_vel.Z;
