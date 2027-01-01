@@ -38,7 +38,7 @@ Um.... I think I missed some change log here... many things were changed. Use th
 	ESTATE_OWNER) of avatars that can send commands to the module from chat, or of object owners
 	if the commands are from a script.
 
-01/01/2027
+01/01/2027 - version 0.4.0
 	fixed flocks drifting into the south-west corner (most visible on varregions): random steering
 	leaned towards -X, -Y and down, and birds made at the same moment shared a random seed
 	fixed obstacle look-ahead checking 5, 10, 15 and 20 m ahead instead of every metre up to 5 m
