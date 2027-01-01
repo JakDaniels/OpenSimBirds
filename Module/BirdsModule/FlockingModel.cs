@@ -78,12 +78,12 @@ namespace OpenSimBirds.Module.BirdsModule
 			// height is just above water to Max height
 			int xInit = m_flowMap.LengthX - randBetween((int) m_border, m_flowMap.LengthX- (int)m_border);
 			int yInit = m_flowMap.LengthY - randBetween((int) m_border, m_flowMap.LengthY - (int) m_border);
-            int zInit =  randBetween(21, m_flowMap.LengthZ);
+            int zInit =  randBetween((int)FlowMap.MinHeight, m_flowMap.LengthZ);
 			
-			while( m_flowMap.IsWithinObstacle( xInit, yInit, zInit ) ){
+			while( m_flowMap.IsWithinObstacle( xInit, yInit, zInit ) || m_flowMap.IsOutOfBounds( new Vector3(xInit, yInit, zInit) ) ){
 				xInit = m_flowMap.LengthX - randBetween((int) m_border, m_flowMap.LengthX- (int)m_border);
                 yInit = m_flowMap.LengthY - randBetween((int)m_border, m_flowMap.LengthY - (int)m_border);
-                zInit = randBetween(21,m_flowMap.LengthZ);
+                zInit = randBetween((int)FlowMap.MinHeight, m_flowMap.LengthZ);
             }
 				
 			Bird.Location = new Vector3 (Convert.ToSingle(xInit), Convert.ToSingle(yInit), Convert.ToSingle(zInit));
