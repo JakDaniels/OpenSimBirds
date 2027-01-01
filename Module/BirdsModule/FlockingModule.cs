@@ -48,7 +48,7 @@ namespace OpenSimBirds.Module
     /// <summary>The module's version: the add-in version OpenSim logs at start-up and the DLL's assembly version.</summary>
     internal static class ModuleVersion
     {
-        public const string Number = "0.4.2";
+        public const string Number = "0.4.3";
     }
 }
 
@@ -255,7 +255,13 @@ namespace OpenSimBirds.Module.BirdsModule
         {
             m_scene = scene;
             ClearPersisted();
-            flowMap.GetThings(m_scene);  // moved by Fred as prims must exist
+            lock (m_sync)
+            {
+                flowMap.GetThings(m_scene);  // moved by Fred as prims must exist
+                // the flock was placed before the region's objects were loaded, so birds may have started
+                // inside one (the obstacle map treats each linkset as a solid box): place them again now
+                m_model.PlaceFlockAgain();
+            }
         }
 
 		public void RemoveRegion (Scene scene)
@@ -571,6 +577,7 @@ namespace OpenSimBirds.Module.BirdsModule
                     m_log.InfoFormat("[{0}]: Sending bird statistics to region {1}.", m_name, m_scene.RegionInfo.RegionName);
                 }
 
+                ShowResponse("birds-version = " + OpenSimBirds.Module.ModuleVersion.Number, inWorld);
                 ShowResponse("birds-started = " + (m_enabled ? "True" : "False"), inWorld);
                 ShowResponse("birds-enabled = " + (m_ready ? "True" : "False"), inWorld);
                 ShowResponse("birds-prim = " + m_view.BirdPrim, inWorld);
