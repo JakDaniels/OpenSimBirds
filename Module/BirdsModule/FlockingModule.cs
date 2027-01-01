@@ -401,12 +401,13 @@ namespace OpenSimBirds.Module.BirdsModule
 			AddCommand ("size", "num", "Adjust the size of the flock ", HandleSetSizeCmd);
 			AddCommand ("prim", "name", "Set the prim used for each bird to that passed in", HandleSetPrimCmd);
             AddCommand ("speed", "num", "Set the maximum velocity each bird may achieve", HandleSetMaxSpeedCmd);
-            AddCommand("force", "num", "Set the maximum force each bird may accelerate", HandleSetMaxForceCmd);
-            AddCommand("distance", "num", "Set the maximum distance that other birds are to be considered in the same flock as us", HandleSetNeighbourDistanceCmd);
-            AddCommand("separation", "num", "How far away from other birds we would like to stay", HandleSetDesiredSeparationCmd);
-            AddCommand("tolerance", "num", "How close to the edges of things can we get without being worried", HandleSetToleranceCmd);
-            AddCommand("stats", "", "Show birds stats", HandleShowStatsCmd);
-            AddCommand("framerate", "num", "[debugging] only update birds every <num> frames", HandleSetFrameRateCmd);
+            AddCommand ("force", "num", "Set the maximum force each bird may accelerate", HandleSetMaxForceCmd);
+            AddCommand ("distance", "num", "Set the maximum distance that other birds are to be considered in the same flock as us", HandleSetNeighbourDistanceCmd);
+            AddCommand ("separation", "num", "How far away from other birds we would like to stay", HandleSetDesiredSeparationCmd);
+            AddCommand ("tolerance", "num", "How close to the edges of things can we get without being worried", HandleSetToleranceCmd);
+            AddCommand ("border", "num", "How close to the edge of the region can we get", HandleSetBorderSizeCmd);
+            AddCommand ("stats", "", "Show birds stats", HandleShowStatsCmd);
+            AddCommand ("framerate", "num", "[debugging] only update birds every <num> frames", HandleSetFrameRateCmd);
         }
 
       
@@ -638,6 +639,19 @@ namespace OpenSimBirds.Module.BirdsModule
                 {
                     m_model.Tolerance = tolerance;
                     m_log.InfoFormat("[{0}]: Birds tolerance is set to {1} in region {2}.", m_name, tolerance, m_scene.RegionInfo.RegionName);
+                }
+            }
+        }
+
+        public void HandleSetBorderSizeCmd(string module, string[] args)
+        {
+            if (m_ready && ShouldHandleCmd())
+            {
+                float borderSize = (float)Convert.ToDecimal(args[1]);
+                lock (m_sync)
+                {
+                    m_model.BorderSize = borderSize;
+                    m_log.InfoFormat("[{0}]: Birds region border size is set to {1} in region {2}.", m_name, borderSize, m_scene.RegionInfo.RegionName);
                 }
             }
         }
