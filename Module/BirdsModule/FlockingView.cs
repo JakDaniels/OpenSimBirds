@@ -140,7 +140,9 @@ namespace OpenSimBirds.Module.BirdsModule
 
 			bool known = m_attitude.TryGetValue (bird.Id, out var last);
 			// keep the last heading while (almost) hovering or climbing straight up, where it is undefined
-			float yaw = horizontal > 1e-3f ? MathF.Atan2 (v.Y, v.X) : (known ? last.Yaw : 0f);
+			// only trust the heading when moving across the ground is a real part of the speed: near-vertical
+			// movement gives a tiny, wandering sideways speed and made the bird swing from side to side
+			float yaw = horizontal > 1e-3f && horizontal > 0.2f * v.Length () ? MathF.Atan2 (v.Y, v.X) : (known ? last.Yaw : 0f);
 			float pitch = Math.Clamp (MathF.Atan2 (v.Z, horizontal), -MaxPitch, MaxPitch);
 
 			float roll = 0f;
