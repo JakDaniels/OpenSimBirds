@@ -48,7 +48,7 @@ namespace OpenSimBirds.Module
     /// <summary>The module's version: the add-in version OpenSim logs at start-up and the DLL's assembly version.</summary>
     internal static class ModuleVersion
     {
-        public const string Number = "0.4.1";
+        public const string Number = "0.4.2";
     }
 }
 

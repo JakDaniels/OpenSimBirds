@@ -39,6 +39,7 @@ namespace OpenSimBirds.Module.BirdsModule
 		private Vector3 m_loc;
 		private Vector3 m_vel;
 		private Vector3 m_acc;
+		private float m_heading = float.NaN;	// last direction of travel seen from above, radians
 		// one shared, thread-safe generator: birds made in the same tick no longer share a seed (and the same "random" choices)
 		private static Random m_rndnums => Random.Shared;
 
@@ -168,11 +169,36 @@ namespace OpenSimBirds.Module.BirdsModule
 			// Limit speed
 			//m_vel.limit(maxspeed);
 			m_vel = BirdsUtil.Limit (m_vel, m_model.MaxSpeed);
+			KeepFlyingForwards ();
 			m_loc += m_vel;
 			// Reset accelertion to 0 each cycle
 			m_acc *= 0.0f;
 		}
 		
+		/// <summary>
+		/// Birds fly forwards: keep at least half the maximum speed across the ground, along the current
+		/// heading, and climb or dive no steeper than 45 degrees (the body's pitch limit). Without this a bird
+		/// that lost its sideways speed away from the flock flew straight up and down between the water and
+		/// the maximum height, since only the up/down part of its speed was ever pushed.
+		/// </summary>
+		void KeepFlyingForwards ()
+		{
+			float horizontal = MathF.Sqrt (m_vel.X * m_vel.X + m_vel.Y * m_vel.Y);
+			if (horizontal > 1e-4f)
+				m_heading = MathF.Atan2 (m_vel.Y, m_vel.X);
+			else if (float.IsNaN (m_heading))
+				m_heading = (float)(m_rndnums.NextDouble () * 2.0 * Math.PI);
+
+			float minHorizontal = m_model.MaxSpeed * 0.5f;
+			if (horizontal < minHorizontal) {
+				m_vel.X = MathF.Cos (m_heading) * minHorizontal;
+				m_vel.Y = MathF.Sin (m_heading) * minHorizontal;
+				horizontal = minHorizontal;
+			}
+			// |climb| <= horizontal speed is 45 degrees; the total stays within MaxSpeed
+			m_vel.Z = Math.Clamp (m_vel.Z, -horizontal, horizontal);
+		}
+
 		/// <summary>
 		/// Seek the specified target. Move into that flock
 		/// Accelerate us towards where we want to go
@@ -296,9 +322,10 @@ namespace OpenSimBirds.Module.BirdsModule
 
 			// nothing level is clear: climb or dive, preferring whichever leads towards the middle height
 			float up = m_loc.Z < (FlowMap.MinHeight + m_regionZ) / 2f ? 1f : -1f;
-			Vector3 ahead = new (MathF.Cos (heading) * 0.5f, MathF.Sin (heading) * 0.5f, 0f);
-			if (TrySwerve (ahead + new Vector3 (0f, 0f, 0.85f * up), speed) ||
-				TrySwerve (ahead + new Vector3 (0f, 0f, -0.85f * up), speed))
+			// 45 degrees, the steepest KeepFlyingForwards allows
+			Vector3 ahead = new (MathF.Cos (heading), MathF.Sin (heading), 0f);
+			if (TrySwerve (ahead + new Vector3 (0f, 0f, up), speed) ||
+				TrySwerve (ahead + new Vector3 (0f, 0f, -up), speed))
 				return;
 
 			// boxed in: point each axis away from any edge we are near (not a flip, which could point us
